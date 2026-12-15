@@ -91,7 +91,7 @@ def client(app_id, tenant):
         authority="https://login.microsoftonline.com/"+str(UUID(tenant)))
 
 
-def messages(config,q):
+def authorize(config):
     email,app_id,tenant = config
     if not all(config):
         raise ValueError("請在帳戶設定填入信箱、應用程式及租戶 ID")
@@ -99,24 +99,29 @@ def messages(config,q):
     scopes = ["Mail.Read"]
     accounts = app.get_accounts(username=email)
     auth = app.acquire_token_silent(scopes,account=accounts[0]) if accounts else None
+    if not auth or not auth.get("access_token"):
+        auth = app.acquire_token_interactive(scopes,login_hint=email,timeout=180)
+        if not auth.get("access_token"):
+            raise ValueError("登入未完成，請重新搜尋並在 Microsoft 視窗驗證，或請 IT 核准")
+    if auth.get("id_token_claims",{}).get("preferred_username","").lower()!=email.lower():
+        client.cache_clear()
+        raise ValueError("登入帳號不符，請使用 Microsoft 登入名稱")
+    return auth
+
+
+def messages(config,q):
     url = "https://graph.microsoft.com/v1.0/me/messages"
     terms = keywords(q)
     if not terms:
         raise ValueError("請提供 Outlook 搜尋關鍵字")
     for attempt in range(2):
-        if not auth or not auth.get("access_token"):
-            auth = app.acquire_token_interactive(scopes,login_hint=email,timeout=180)
-            if not auth.get("access_token"):
-                raise ValueError("登入未完成，請重新搜尋並在 Microsoft 視窗驗證，或請 IT 核准")
-        if auth.get("id_token_claims",{}).get("preferred_username","").lower()!=email.lower():
-            client.cache_clear()
-            raise ValueError("登入帳號不符，請使用 Microsoft 登入名稱")
+        auth = authorize(config)
         r = requests.get(url,params={"$search":'"'+" OR ".join(terms)+'"',
             "$select":"subject,body,receivedDateTime,webLink","$top":25},
             headers={"Authorization":"Bearer "+auth["access_token"],
                      "Prefer":'outlook.body-content-type="text"'},timeout=25)
         if r.status_code==401:
-            auth=None
+            client.cache_clear()
             continue
         if r.status_code==403:
             raise ValueError("沒有讀信權限，請向 IT 確認 Mail.Read")

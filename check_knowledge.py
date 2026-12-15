@@ -8,6 +8,14 @@ with TemporaryDirectory() as temp:
     import knowledge as k
     root = k.tk.Tk()
     desk = k.Desk(root)
+    assert "1.6T Project" in root.title() and "v1.2" in root.title()
+    book = next(w for w in root.winfo_children() if isinstance(w,k.ttk.Notebook))
+    book.select(1)
+    root.update()
+    page = root.nametowidget(book.select())
+    buttons = [b.cget("text") for row in page.winfo_children() for b in row.winfo_children()
+               if isinstance(b,k.ttk.Button) and b.winfo_ismapped()]
+    assert buttons == ["選擇路徑","匯入連結","移除所選來源"], buttons
     def finish():
         def poll():
             if desk.busy:

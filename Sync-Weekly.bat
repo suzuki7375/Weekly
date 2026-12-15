@@ -1,18 +1,20 @@
 @echo off
 setlocal
-set "DEST=%USERPROFILE%\Documents\Codex\1.6T Project\Weekly"
+set "DEST=%USERPROFILE%\Documents\Codex\1.6T Project"
+set "CACHE=%LOCALAPPDATA%\Codex-Weekly-Source"
 set "URL=https://github.com/suzuki7375/Weekly.git"
 where git >nul 2>&1 || goto missing
-if exist "%DEST%\.git" goto check
-git clone --branch main --single-branch "%URL%" "%DEST%" || goto failed
+if exist "%CACHE%\.git" goto check
+git clone --branch main --single-branch "%URL%" "%CACHE%" || goto failed
 :check
-cd /d "%DEST%" || goto failed
+cd /d "%CACHE%" || goto failed
 git remote get-url origin | findstr /i /x /l /c:"%URL%" >nul || goto failed
 git branch --show-current | findstr /x main >nul || goto failed
 git diff --quiet HEAD -- || goto failed
 git fetch origin main || goto retry
 git merge --ff-only FETCH_HEAD || goto failed
-echo Updated %DATE% %TIME% in "%DEST%". Close this window to stop.
+python sync_project.py "%DEST%" || goto failed
+echo Restart Start.bat in "%DEST%" to see changes. Close this window to stop.
 timeout /t 60 /nobreak >nul
 goto check
 :retry

@@ -170,7 +170,7 @@ class Desk:
         self.busy = False
         self.cfg = json.loads(state.read_text("utf8")) if state.exists() else {"docs":{}}
         self.docs = self.cfg["docs"]
-        root.title("Weekly  ·  個人知識庫")
+        root.title("1.6T Project  ·  個人知識庫 v1.2")
         root.geometry("940x690")
         root.minsize(800,600)
         style = ttk.Style()
@@ -179,7 +179,7 @@ class Desk:
         style.configure("TButton",padding=9,background="#deebef")
         style.configure("TNotebook.Tab",padding=(22,11))
         style.map("TNotebook.Tab",background=[("selected","#08796f")],foreground=[("selected","white")])
-        tk.Label(root,text="   Weekly    /    個人知識庫",anchor="w",bg="#142f46",fg="white",
+        tk.Label(root,text="   1.6T Project    /    個人知識庫 v1.2",anchor="w",bg="#142f46",fg="white",
                  font=("sans-serif",18,"bold"),pady=18).pack(fill="x")
         self.status = tk.StringVar(value="就緒")
         ttk.Label(root,textvariable=self.status,padding=10).pack(side="bottom",fill="x")

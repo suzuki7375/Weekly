@@ -1,0 +1,7 @@
+-r requirements.txt
+python-docx
+pypdf
+beautifulsoup4
+google-auth-oauthlib
+google-api-python-client
+openai

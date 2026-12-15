@@ -1,7 +1,7 @@
 """Private question and export endpoint for Tailscale Serve."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
-import secrets
+import secrets, base64, cases
 import knowledge as k
 
 code = secrets.token_hex(8)
@@ -16,7 +16,9 @@ input[type=password],textarea{box-sizing:border-box;width:100%;margin:8px 0}
 button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:16px;padding:18px;font:inherit}
 </style><header>1.6T PROJECT　/　02</header><h1>知識問答</h1>
 <form id="ask"><input type=password id="key" placeholder="電腦顯示的連線碼" required>
-<textarea id="question" rows=3 maxlength=500 placeholder="想查什麼？" required></textarea>
+<textarea id="question" rows=3 maxlength=2500 placeholder="想查什麼？" required></textarea>
+<label>辨識截圖（先輸入連線碼）<input type=file accept="image/png,image/jpeg,image/webp" id="pic" style="width:92%"></label>
+<p><label><input type=checkbox id="mail"> 查 Outlook（需在電腦批准登入）</label></p>
 <label><input type=checkbox id="ai"> OpenAI 整理（傳送問題、摘錄及來源）</label>
 <p><button>搜尋並回答</button></p></form>
 <pre id="result">送出問題後才會搜尋電腦設定的兩個路徑及已加入的連結。</pre>
@@ -30,6 +32,21 @@ async function send(path,data){
  if(!r.ok)throw Error(r.status===403?'請確認連線碼':'處理失敗，請確認電腦連線')
  return r
 }
+el('pic').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ if(f.size>8388608)return alert('圖片上限 8 MB')
+ const reader=new FileReader()
+ reader.onload=async()=>{
+ try{
+ el('result').textContent='電腦正在辨識截圖…'
+ const r=await send('ocr',{image:reader.result.split(',')[1]})
+ el('question').value+=' '+await r.text()
+ el('result').textContent='確認辨識內容後再送出'
+ }catch(err){el('result').textContent=err.message}
+ }
+ reader.readAsDataURL(f)
+}
 el('ask').onsubmit=async e=>{
  e.preventDefault()
  const b=e.submitter
@@ -38,7 +55,9 @@ el('ask').onsubmit=async e=>{
  el('result').textContent='正在搜尋電腦中的文件…'
  try{
  const q=el('question').value
- const r=await send('ask',{q,ai:el('ai').checked})
+ const mail=el('mail').checked,ai=el('ai').checked
+ if(mail&&ai&&!confirm('確認已獲准將郵件摘錄傳送至 OpenAI？'))return
+ const r=await send('ask',{q,ai,mail})
  report={q,body:await r.text()}
  el('result').textContent=report.body
  el('files').hidden=false
@@ -75,15 +94,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length","0"))
-            if not 0 < size < 100000:
+            if not 0 < size < (12000000 if self.path=="/ocr" else 100000):
                 return self.send_error(400)
             data = k.json.loads(self.rfile.read(size))
+            if self.path=="/ocr":
+                return self.reply(cases.recognize(base64.b64decode(data["image"],validate=True)).encode())
             q = data["q"].strip()
-            if not q or len(q)>500:
+            if not q or len(q)>2500:
                 return self.send_error(400)
             if self.path == "/ask":
                 cfg = k.json.loads(k.state.read_text("utf8")) if k.state.exists() else {"docs":{}}
-                return self.reply(k.search(cfg,q,data.get("ai") is True).encode())
+                mail = None
+                if data.get("mail") is True:
+                    if not cfg.get("mobile_mail") or not cfg.get("ms"):
+                        return self.reply("請先在電腦帳戶設定允許手機搜尋 Outlook 並儲存。".encode())
+                    mail = cfg["ms"]
+                return self.reply(k.search(cfg,q,data.get("ai") is True,mail).encode())
             if self.path in ("/docx","/pptx"):
                 with TemporaryDirectory() as tmp:
                     path = k.Path(tmp)/("report."+self.path[1:])

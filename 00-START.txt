@@ -1,26 +1,14 @@
-1.6T Project v5.3.1 ｜ Windows 完整版
+1.6T Project v5.4
+先關閉舊的桌面與手機服務，保留 v5.2 的 .venv。
+解壓後只雙擊 ChatGPT.bat。它會啟動桌面 UI、排程和手機服務。
+若已儲存 Actions 的常駐設定，也會嘗試啟動已授權的 8766 服務。
+縮小視窗即可繼續使用。關閉視窗會停止本次啟動的服務。
 
-請先將 ZIP 全部解壓縮，保留原本 Documents 下的 Project-5.2 資料夾及 .venv。
-本包提供完整程式與套件清單，不包含 Python 或已安裝的套件。
-原本 v5.2 已正常運作者，直接使用以下兩個檔案，不需要另裝 EXE。
+手機使用
+若電腦能找到 code.cmd 會嘗試開啟 VS Code。在 Ports 保持 8765 私人轉送。
+手機瀏覽器用相同 GitHub 帳號開啟轉送網址。桌面底部按「顯示 20 秒」取得連線碼。
+允許手機讀取傳統 Outlook 需在帳戶設定授權一次，並保持 Outlook 開啟。
+若公司不允許 Dev Tunnels，請勿開啟轉送。
 
-1. 電腦版 Local.bat
-   關閉舊版再啟動。查看標題 v5.3，確認桌面與 D 槽路徑。
-   要從手機查郵件，請先開啟傳統版 Outlook，再到「帳戶設定」
-   勾選「允許手機網頁搜尋傳統 Outlook」，按「儲存設定」。
-
-2. 手機版 Phone-VSCode.bat
-   在電腦雙擊。看到 Phone access code 後保留視窗，請勿分享連線碼。
-   VS Code 按 Ctrl+Shift+P，選 Ports: Focus on Ports View。
-   按 Forward a Port，輸入 8765，登入 GitHub，維持 Private。
-   手機瀏覽器開啟 Forwarded Address，以同一 GitHub 帳號登入。
-   輸入連線碼，按「測試連線」，成功後可查詢今天最新郵件主旨。
-   需公司允許 Microsoft Dev Tunnels。完整步驟請見 PHONE.md。
-   測完在 VS Code 停止轉送，並關閉手機服務視窗。
-
-3. 選用功能
-   KNOWLEDGE.md 說明搜尋、報告與排程。OCR 需要原有環境已裝辨識套件。
-   ChatGPT.bat 是另一種模式，需要核准的 HTTPS 端點及自訂 GPT 設定。
-   請勿把私人轉送改為公開。未獲公司同意請勿將公司內容送至外部 AI。
-   Start.bat、Mobile.bat、ChatGPT.bat 和 InstallOCR.bat 可能下載套件。
-   在不能安裝軟體的電腦請優先使用上面的 Local.bat 和 Phone-VSCode.bat。
+手機 ChatGPT App 另需已核准的 HTTPS 代理與自訂 GPT，詳見 CHATGPT.md。
+此版本不會自動安裝軟體、修改 Windows 自動啟動設定或公開連接埠。

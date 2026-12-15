@@ -14,7 +14,7 @@ header{font-weight:bold;letter-spacing:2px;color:#06796d}
 input,textarea,button{font:inherit;padding:12px;border:1px solid #cedae4;border-radius:10px}
 input[type=password],textarea{box-sizing:border-box;width:100%;margin:8px 0}
 button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:16px;padding:18px;font:inherit}
-</style><header>1.6T PROJECT　/　5.3.1</header><h1>知識問答</h1>
+</style><header>1.6T PROJECT　/　5.4</header><h1>知識問答</h1>
 <form id="ask"><input type=password id="key" placeholder="電腦顯示的連線碼" required>
 <p><button type="button" onclick="testPhone()">測試連線</button>
 <button type="button" onclick="latestMail()">今天最新郵件主旨</button></p>

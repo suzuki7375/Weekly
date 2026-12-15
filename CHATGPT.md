@@ -8,9 +8,9 @@
 
 ## 首次設定（電腦）
 
-1. 解壓後執行 Start.bat。檢查「資料來源」兩個路徑，預設桌面和 D 槽。若可能包含不適合外傳的資料，請縮小到核准的資料夾。Outlook 依 KNOWLEDGE.md 完成 Microsoft 設定並儲存。
+1. 解壓後執行 Start.bat。檢查「資料來源」兩個路徑，預設桌面和 D 槽。若可能包含不適合外傳的資料，請縮小到核准的資料夾。開啟 Windows 傳統 Outlook 並確認已登入。
 2. 請 IT 建立經公司核准、可從外部連線的專屬 HTTPS 網域（有效憑證、443），反向代理至這台電腦的 http://127.0.0.1:8766。只開放 POST /search 和 POST /result，保留 Authorization 和 JSON 本文，限制速率，勿記錄金鑰、查詢或回應。不要公開 8765 或整台電腦。私人 Tailscale Serve 網址無法供 OpenAI 伺服器直接使用。
-3. 雙擊 ChatGPT.bat，核對資料夾後輸入 y。若要查信，另輸入 y 並在電腦瀏覽器登入。輸入上一步的 https 網址（不含路徑）。首次按 Enter 產生隨機金鑰，以密碼管理器保存。重啟時輸入同一把金鑰，或產生新金鑰並更新 GPT 設定。請勿把金鑰貼到對話。
+3. 雙擊 ChatGPT.bat，核對資料夾後輸入 y。若要授權 ChatGPT 搜尋傳統 Outlook 預設收件匣，另輸入 y。輸入上一步的 https 網址（不含路徑）。首次按 Enter 產生隨機金鑰，以密碼管理器保存。重啟時輸入同一把金鑰，或產生新金鑰並更新 GPT 設定。請勿把金鑰貼到對話。
 4. 在支援建立 GPT 且允許 Actions 的 ChatGPT 網頁版開啟 https://chatgpt.com/gpts/editor 。建立私人 GPT，貼上下方指令。新增 Action，驗證選 API Key、Bearer，只貼金鑰值。以記事本開啟批次檔顯示的 action-schema.json（通常在 %USERPROFILE%\.weekly），複製全部內容到 Schema。只限自己使用。若組織限制網域或功能，請洽管理員。
 5. 先在桌面建立不含機密的文字檔，寫入獨特代碼與一句測試答案。在編輯器測試 searchProject，只傳代碼，確認能回報答案和來源。可在 D 槽與自己的測試信各放不同答案以分別驗證。保持電腦開機連網、禁止休眠，保留服務與代理。關閉 ChatGPT.bat 視窗停止服務。
 

@@ -18,7 +18,7 @@ button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;ov
 <form id="ask"><input type=password id="key" placeholder="電腦顯示的連線碼" required>
 <textarea id="question" rows=3 maxlength=2500 placeholder="想查什麼？" required></textarea>
 <label>辨識截圖（先輸入連線碼）<input type=file accept="image/png,image/jpeg,image/webp" id="pic" style="width:92%"></label>
-<p><label><input type=checkbox id="mail"> 查 Outlook（需在電腦批准登入）</label></p>
+<p><label><input type=checkbox id="mail"> 查傳統 Outlook（需在電腦開啟）</label></p>
 <label><input type=checkbox id="ai"> OpenAI 整理（傳送問題、摘錄及來源）</label>
 <p><button>搜尋並回答</button></p></form>
 <pre id="result">送出問題後才會搜尋電腦設定的兩個路徑及已加入的連結。</pre>
@@ -106,9 +106,9 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = k.json.loads(k.state.read_text("utf8")) if k.state.exists() else {"docs":{}}
                 mail = None
                 if data.get("mail") is True:
-                    if not cfg.get("mobile_mail") or not cfg.get("ms"):
+                    if not cfg.get("classic_mobile"):
                         return self.reply("請先在電腦帳戶設定允許手機搜尋 Outlook 並儲存。".encode())
-                    mail = cfg["ms"]
+                    mail = "classic"
                 return self.reply(k.search(cfg,q,data.get("ai") is True,mail).encode())
             if self.path in ("/docx","/pptx"):
                 with TemporaryDirectory() as tmp:

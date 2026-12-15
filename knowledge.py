@@ -1,4 +1,5 @@
 import cases
+import classic_mail
 import json, os, re, hashlib, threading
 from datetime import datetime
 from io import BytesIO
@@ -68,6 +69,11 @@ def roots(cfg):
 def search(cfg, question, ai=False, mail=None):
     import time
     from heapq import nlargest
+    if mail=="classic" and re.search(r"今天|今日",question) and re.search(r"最新|最後|最后",question) and re.search(r"主旨|標題|标题|title",question,re.I):
+        try:
+            return "結論｜"+classic_mail.inbox()+"\n出處｜傳統 Outlook 預設收件匣"
+        except ValueError as exc:
+            return "Outlook 未完成，"+str(exc)
     deadline = time.monotonic()+30
     blocked = {"windows","program files","program files (x86)","appdata",
                "programdata","node_modules","system volume information","recovery",
@@ -160,6 +166,8 @@ def search(cfg, question, ai=False, mail=None):
         notes.append(f"{label} 比對 {count} 份，符合 {len(hits)} 處")
         collect(label)
     if mail:
+        if mail=="classic":
+            notes.append("傳統 Outlook 預設收件匣，最近 300 封內最多取 25 封相符郵件")
         try:
             items = cases.messages(mail,question)
             for name,body in items:
@@ -328,7 +336,7 @@ class Desk:
         self.busy = False
         self.cfg = json.loads(state.read_text("utf8")) if state.exists() else {"docs":{}}
         self.docs = self.cfg["docs"]
-        root.title("1.6T Project  ·  個人知識庫 v5.1")
+        root.title("1.6T Project  ·  個人知識庫 v5.2")
         root.geometry("940x690")
         root.minsize(800,600)
         style = ttk.Style()
@@ -337,7 +345,7 @@ class Desk:
         style.configure("TButton",padding=9,background="#deebef")
         style.configure("TNotebook.Tab",padding=(22,11))
         style.map("TNotebook.Tab",background=[("selected","#08796f")],foreground=[("selected","white")])
-        tk.Label(root,text="   1.6T Project    /    個人知識庫 v5.1",anchor="w",bg="#142f46",fg="white",
+        tk.Label(root,text="   1.6T Project    /    個人知識庫 v5.2",anchor="w",bg="#142f46",fg="white",
                  font=("sans-serif",18,"bold"),pady=18).pack(fill="x")
         self.status = tk.StringVar(value="就緒")
         ttk.Label(root,textvariable=self.status,padding=10).pack(side="bottom",fill="x")
@@ -369,12 +377,13 @@ class Desk:
         options = row(ask)
         button(options,"辨識截圖",self.ocr)
         self.mail = tk.BooleanVar()
-        ttk.Checkbutton(options,text="搜尋 Outlook（登入與驗證在電腦瀏覽器）",variable=self.mail).pack(side="left")
+        ttk.Checkbutton(options,text="搜尋 Outlook",variable=self.mail).pack(side="left")
         bar = row(ask)
         self.q.bind("<Return>",lambda event:self.query())
         button(bar,"搜尋並回答",self.query)
         self.ai = tk.BooleanVar()
         ttk.Checkbutton(bar,text="OpenAI 分析（傳送問題、截圖文字及相關文件或郵件摘錄）",variable=self.ai).pack(side="left")
+        button(options,"今天最新郵件主旨",self.latest)
         self.out = ScrolledText(ask,wrap="char",padx=16,pady=14,height=10,font=("sans-serif",12))
         self.out.pack(fill="both",expand=True)
         bar = row(ask)
@@ -422,15 +431,11 @@ class Desk:
         button(bar,"連結 Google 帳戶",self.login)
         button(bar,"清除本機授權與排程",self.logout)
         label(account,"AI 整理使用 OPENAI_API_KEY 環境變數。未啟用時只搜尋本機摘錄。")
-        label(account,"Outlook 唯讀搜尋  /  Microsoft 登入信箱、應用程式 ID、租戶 ID")
-        preset = Path(__file__).with_name("account.local")
-        hint = preset.read_text("utf8").strip() if preset.exists() else ""
-        self.ms = [entry(account,v) for v in self.cfg.get("ms",[hint,"",""])]
+        label(account,"傳統 Outlook  /  請先開啟電腦版並登入，使用預設收件匣。")
+        self.mobile_mail = tk.BooleanVar(value=self.cfg.get("classic_mobile",False))
         bar = row(account)
-        self.mobile_mail = tk.BooleanVar(value=self.cfg.get("mobile_mail",False))
-        ttk.Checkbutton(bar,text="允許手機搜尋郵件",variable=self.mobile_mail).pack(side="left")
-        button(bar,"儲存 Outlook 設定",self.save_mail)
-        button(bar,"清除登入工作階段",self.signout)
+        ttk.Checkbutton(bar,text="允許手機網頁搜尋傳統 Outlook",variable=self.mobile_mail).pack(side="left")
+        button(bar,"儲存設定",self.save_mail)
         self.auth_status()
         root.after(1000,self.tick)
 
@@ -499,18 +504,17 @@ class Desk:
         self.refresh()
 
     def save_mail(self):
-        self.cfg["mobile_mail"] = self.mobile_mail.get()
-        self.cfg["ms"] = [e.get().strip() for e in self.ms]
+        self.cfg["classic_mobile"] = self.mobile_mail.get()
         save(state,self.cfg)
-        self.status.set("已儲存，勾選搜尋 Outlook 後送出問題即可登入")
+        self.status.set("手機網頁的傳統 Outlook 權限已儲存")
 
-    def signout(self):
-        self.mobile_mail.set(False)
-        self.cfg["mobile_mail"] = False
-        save(state,self.cfg)
-        cases.client.cache_clear()
-        self.mail.set(False)
-        self.status.set("已清除程式內的 Microsoft 登入，瀏覽器登入仍由 Microsoft 管理")
+    def latest(self):
+        def show(subject):
+            self.title = "今天最新郵件主旨"
+            self.out.delete("1.0","end")
+            self.out.insert("end",subject)
+            return "傳統 Outlook · 預設收件匣 · 未讀取內文"
+        self.run(classic_mail.inbox,show)
 
     def ocr(self):
         path = filedialog.askopenfilename(filetypes=[("截圖","*.png *.jpg *.jpeg *.webp")])
@@ -522,7 +526,7 @@ class Desk:
 
     def query(self):
         q,ai,docs = self.q.get().strip(),self.ai.get(),self.docs.copy()
-        mail = [e.get().strip() for e in self.ms] if self.mail.get() else None
+        mail = "classic" if self.mail.get() else None
         if mail and ai and not messagebox.askyesno("外部 AI","將可能包含公司郵件的摘錄送至 OpenAI，確認已獲准？"):
             return
         def show(text):
@@ -535,7 +539,7 @@ class Desk:
         if q and not self.busy:
             self.out.delete("1.0","end")
             self.run(lambda:search(dict(self.cfg,docs=docs),q,ai,mail),show)
-            self.status.set("請在電腦瀏覽器完成 Microsoft 驗證，或等待查詢結果…" if mail else "正在搜尋兩個路徑與已加入的連結…")
+            self.status.set("正在搜尋，若 Outlook 顯示存取要求請於電腦確認。" if mail else "正在搜尋兩個路徑與已加入的連結…")
 
     def copy_reply(self):
         reply = self.out.get("1.0","1.end").removeprefix("結論｜")

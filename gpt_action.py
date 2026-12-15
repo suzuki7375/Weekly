@@ -128,13 +128,22 @@ def setup():
     if input("Allow these folders for this session? [y/N] ").lower()!="y":
         raise SystemExit
     mail = None
-    if all(cfg.get("ms",[])) and cfg.get("ms"):
-        if input("Also allow Outlook excerpts and links? [y/N] ").lower()=="y":
-            mail = cfg["ms"]
-            print("Microsoft will request verification when mail search needs it.")
-    else:
-        print("Outlook off. Save Microsoft settings in Start.bat first.")
-    origin = input("Approved public HTTPS origin: ").strip().rstrip("/")
+    if input("Also share Classic Outlook default Inbox matches with ChatGPT? [y/N] ").lower()=="y":
+        mail = "classic"
+    while True:
+        origin = input("Approved HTTPS proxy (not Outlook URL), Enter for local desktop only: ").strip().rstrip("/")
+        if not origin:
+            root = k.tk.Tk()
+            k.Desk(root)
+            root.mainloop()
+            raise SystemExit
+        try:
+            schema(origin)
+            if origin.lower().startswith("https://outlook."):
+                raise ValueError
+            break
+        except ValueError:
+            print("Use your approved proxy origin without a path, or press Enter to open local desktop.")
     spec = k.home/"action-schema.json"
     spec.write_text(json.dumps(schema(origin),indent=2),"utf8")
     print("Import this schema:",spec)
@@ -158,6 +167,9 @@ if __name__=="__main__":
     if "--resident" in sys.argv:
         try:
             key,paths,mail = resident.load(k.home)
+            if mail and mail != "classic":
+                print("Legacy web mail disabled. Reconfigure to approve Classic Outlook.")
+                mail = None
         except Exception:
             import ctypes
             ctypes.windll.user32.MessageBoxW(None,"無法讀取常駐設定，請重新執行 ChatGPT.bat。","1.6T Project",16)

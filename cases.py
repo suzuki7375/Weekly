@@ -133,6 +133,10 @@ def authorize(config):
 
 
 def messages(config,q):
+    if config == "classic":
+        from classic_mail import inbox
+        words = keywords(q) + [w for group in concepts(q) for w in group]
+        return inbox(words or [q.lower()])
     url = "https://graph.microsoft.com/v1.0/me/messages"
     terms = keywords(q)
     if not terms:

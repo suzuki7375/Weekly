@@ -1,0 +1,3 @@
+@echo off
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; try { $app=[Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application'); $items=$app.Session.GetDefaultFolder(6).Items; $items.Sort('[ReceivedTime]',$true); $today=[datetime]::Today; $m=$items.GetFirst(); while($null -ne $m){if($m.ReceivedTime -lt $today){break}; if($m.Class -eq 43 -and $m.ReceivedTime -lt $today.AddDays(1)){if([string]::IsNullOrWhiteSpace($m.Subject)){Write-Host '(No subject)'}else{Write-Host $m.Subject}; exit 0}; $m=$items.GetNext()}; Write-Host 'No mail today in the default Inbox.' } catch {Write-Host 'Cannot read the default Inbox. Open classic Outlook first and check access.'; exit 1}"
+pause

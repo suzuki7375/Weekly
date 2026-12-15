@@ -1,6 +1,6 @@
 from tempfile import TemporaryDirectory
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch as kpatch
 import os
 
 with TemporaryDirectory() as temp:
@@ -21,8 +21,15 @@ with TemporaryDirectory() as temp:
     with TemporaryDirectory() as source:
         item = Path(source)/"meeting.txt"
         item.write_text("會議時間星期五",encoding="utf8")
-        desk.local([item])
-        finish()
+        with kpatch("knowledge.filedialog.askdirectory",return_value=source):
+            desk.folder()
+            finish()
+        assert desk.source_path.get() == source
+        assert k.json.loads(k.state.read_text("utf8"))["source_path"] == source
+        with kpatch("knowledge.filedialog.askdirectory",return_value="") as picker:
+            desk.folder()
+            assert picker.call_args.kwargs["initialdir"] == Path(source)
+            assert desk.source_path.get() == source
         desk.q.insert(0,"會議時間")
         desk.query()
         finish()

@@ -218,11 +218,12 @@ class Desk:
         button(bar,"匯出 Word",lambda:self.write(".docx"))
         button(bar,"匯出 PowerPoint",lambda:self.write(".pptx"))
 
-        label(src,"01    我的電腦    /    匯入文字、對話、PDF、Word 或 PowerPoint")
+        label(src,"01    我的電腦    /    自動匯入資料夾及子資料夾中的支援檔案")
         bar = row(src)
-        button(bar,"選擇檔案",lambda:self.local(filedialog.askopenfilenames()))
-        button(bar,"選擇資料夾",self.folder)
-        button(bar,"貼上剪貼簿文字",self.paste)
+        button(bar,"選擇路徑",self.folder)
+        self.source_path = tk.StringVar(value=self.cfg.get("source_path","尚未選擇資料夾"))
+        ttk.Entry(bar,textvariable=self.source_path,state="readonly").pack(
+            side="left",fill="x",expand=True,ipady=6)
         label(src,"02    Google Drive 檔案或公開網頁連結")
         self.url = entry(src)
         bar = row(src)
@@ -301,22 +302,21 @@ class Desk:
             return self.refresh()
         return "未讀到文字"
 
-    def paste(self):
-        try:
-            self.status.set(self.add(str(datetime.now()),self.root.clipboard_get()))
-        except tk.TclError:
-            self.status.set("剪貼簿沒有文字")
-
     def folder(self):
-        path = filedialog.askdirectory()
+        if self.busy:
+            self.status.set("處理中，請稍後再試")
+            return
+        previous = Path(self.cfg.get("source_path", Path.home()/"Documents"/"Codex"/"1.6T Project"))
+        path = filedialog.askdirectory(title="選擇資料來源路徑", mustexist=True,
+                                       initialdir=previous if previous.is_dir() else Path.home())
         if path:
-            self.local(Path(path).rglob("*"))
+            self.local(Path(path))
 
-    def local(self,paths):
+    def local(self,folder):
         def read():
             found = {}
             failed = 0
-            for path in map(Path,paths):
+            for path in folder.rglob("*"):
                 if not any(part.startswith(".") for part in path.parts) and path.suffix.lower() in types and path.is_file() and not path.is_symlink() and home.resolve() not in path.resolve().parents:
                     try:
                         text = extract(path.name,path.read_bytes())
@@ -329,6 +329,8 @@ class Desk:
             return found,failed
         def apply(result):
             found,failed = result
+            self.cfg["source_path"] = str(folder)
+            self.source_path.set(str(folder))
             self.docs.update(found)
             return f"讀取 {len(found)}，失敗或空白 {failed} · "+self.refresh()
         self.run(read,apply)

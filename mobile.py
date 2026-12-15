@@ -1,11 +1,11 @@
-"""Private question and export endpoint for Tailscale Serve."""
+"""Private question and export endpoint for private port forwarding."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 import secrets, base64, cases
 import knowledge as k
 
 code = secrets.token_hex(8)
-page = """<!doctype html><html lang="zh-Hant"><meta charset=utf-8>
+page = r"""<!doctype html><html lang="zh-Hant"><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>1.6T Project</title>
 <style>
@@ -14,23 +14,45 @@ header{font-weight:bold;letter-spacing:2px;color:#06796d}
 input,textarea,button{font:inherit;padding:12px;border:1px solid #cedae4;border-radius:10px}
 input[type=password],textarea{box-sizing:border-box;width:100%;margin:8px 0}
 button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:16px;padding:18px;font:inherit}
-</style><header>1.6T PROJECT　/　02</header><h1>知識問答</h1>
+</style><header>1.6T PROJECT　/　5.3</header><h1>知識問答</h1>
 <form id="ask"><input type=password id="key" placeholder="電腦顯示的連線碼" required>
+<p><button type="button" onclick="testPhone()">測試連線</button>
+<button type="button" onclick="latestMail()">今天最新郵件主旨</button></p>
 <textarea id="question" rows=3 maxlength=2500 placeholder="想查什麼？" required></textarea>
 <label>辨識截圖（先輸入連線碼）<input type=file accept="image/png,image/jpeg,image/webp" id="pic" style="width:92%"></label>
 <p><label><input type=checkbox id="mail"> 查傳統 Outlook（需在電腦開啟）</label></p>
 <label><input type=checkbox id="ai"> OpenAI 整理（傳送問題、摘錄及來源）</label>
 <p><button>搜尋並回答</button></p></form>
 <pre id="result">送出問題後才會搜尋電腦設定的兩個路徑及已加入的連結。</pre>
-<div id="files" hidden><button onclick="downloadFile('docx')">下載 Word</button>
+<div id="files" hidden><p><button onclick="copyResult(true)">複製短答</button>
+<button onclick="copyResult(false)">複製含出處結果</button></p><small id="copied"></small><br><button onclick="downloadFile('docx')">下載 Word</button>
 <button onclick="downloadFile('pptx')">下載 PowerPoint</button></div>
 <script>
 const el=id=>document.getElementById(id)
 let report
 async function send(path,data){
  const r=await fetch('/'+path,{method:'POST',headers:{'X-Code':el('key').value.trim(),'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(r.redirected || r.headers.get('content-type')?.includes('text/html') && r.ok)throw Error('請重新登入 GitHub 並重整頁面')
  if(!r.ok)throw Error(r.status===403?'請確認連線碼':'處理失敗，請確認電腦連線')
  return r
+}
+async function testPhone(){
+ el('files').hidden=true
+ try{el('result').textContent=await (await send('ping',{})).text()}
+ catch(err){el('result').textContent=err.message}
+}
+function latestMail(){
+ el('mail').checked=true
+ el('ai').checked=false
+ el('question').value='今天最新郵件主旨'
+ el('ask').requestSubmit()
+}
+async function copyResult(short){
+ const text=short ? report.body.split('\n')[0].replace(/^結論｜/,'') : report.body
+ try{
+ await navigator.clipboard.writeText(text)
+ el('copied').textContent='已複製，分享前請確認內容可外傳。'
+ }catch{el('copied').textContent='瀏覽器限制複製，請長按文字選取。'}
 }
 el('pic').onchange=async e=>{
  const f=e.target.files[0]
@@ -49,6 +71,7 @@ el('pic').onchange=async e=>{
 }
 el('ask').onsubmit=async e=>{
  e.preventDefault()
+ el('copied').textContent=''
  const b=e.submitter
  if(b)b.disabled=true
  el('files').hidden=true
@@ -97,9 +120,13 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size < (12000000 if self.path=="/ocr" else 100000):
                 return self.send_error(400)
             data = k.json.loads(self.rfile.read(size))
+            if self.path=="/ping":
+                return self.reply("已連上 1.6T Project，此測試未讀取文件或郵件。".encode())
             if self.path=="/ocr":
                 return self.reply(cases.recognize(base64.b64decode(data["image"],validate=True)).encode())
             q = data["q"].strip()
+            if self.path=="/ask" and q=="今天最新郵件主旨" and not data.get("mail"):
+                return self.reply("請勾選查傳統 Outlook。".encode())
             if not q or len(q)>2500:
                 return self.send_error(400)
             if self.path == "/ask":

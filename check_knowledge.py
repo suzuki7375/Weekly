@@ -62,6 +62,15 @@ with TemporaryDirectory() as temp:
         url = "http://127.0.0.1:"+str(server.server_port)
         assert requests.post(url+"/ask").status_code==403
         headers={"X-Code":mobile.code}
+        assert requests.post(url+"/ping",json={}).status_code==403
+        assert "已連上" in requests.post(url+"/ping",headers=headers,json={}).text
+        with kpatch("classic_mail.inbox",return_value="測試主旨") as inbox:
+            query={"mail":True,"q":"今天最新郵件主旨"}
+            assert "允許手機" in requests.post(url+"/ask",headers=headers,json=query).text
+            inbox.assert_not_called()
+            k.save(k.state,{"classic_mobile":True})
+            assert "測試主旨" in requests.post(url+"/ask",headers=headers,json=query).text
+            inbox.assert_called_once_with()
         with TemporaryDirectory() as source:
             k.save(k.state,{"roots":[source,source],"docs":{}})
             (Path(source)/"test.txt").write_text("預算五萬",encoding="utf8")

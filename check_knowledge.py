@@ -5,6 +5,17 @@ import os
 
 with TemporaryDirectory() as temp:
     os.environ["WEEKLY_HOME"] = temp
+    import sys
+    blocked = dict.fromkeys(["google.oauth2", "google_auth_oauthlib", "googleapiclient"])
+    with kpatch.dict(sys.modules,blocked):
+        import knowledge as k
+        for fn,args in [(k.drive,()),(k.connect,("unused",)),(k.upload_media,("unused",))]:
+            try:
+                fn(*args)
+            except RuntimeError as error:
+                assert str(error) == k.DRIVE_ERROR
+            else:
+                raise AssertionError("Missing Drive dependencies not reported")
     import knowledge as k
     root = k.tk.Tk()
     desk = k.Desk(root)
@@ -49,6 +60,7 @@ with TemporaryDirectory() as temp:
         assert k.due(cfg,k.datetime(2026,12,14,9))
         assert not k.due(cfg,k.datetime(2026,12,15,9))
         k.drive = MagicMock()
+        k.upload_media = MagicMock()
         k.upload(cfg)
         k.upload(cfg)
         assert k.drive.return_value.create.call_count == 1

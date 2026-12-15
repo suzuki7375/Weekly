@@ -14,10 +14,6 @@ from docx import Document
 from pptx import Presentation
 from pptx.util import Pt
 from pypdf import PdfReader
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
 
 home = Path(os.getenv("WEEKLY_HOME", Path.home()/".weekly"))
 home.mkdir(mode=0o700, exist_ok=True)
@@ -263,11 +259,23 @@ def export(path,title,body):
     doc.save(path)
 
 
+DRIVE_ERROR = "Google Drive 套件無法載入。請使用含 google-auth、google-auth-oauthlib 和 google-api-python-client 的環境。本機搜尋與 Outlook 仍可使用。"
+
+
 def drive():
+    try:
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError(DRIVE_ERROR) from exc
     return build("drive","v3",credentials=Credentials.from_authorized_user_file(str(token))).files()
 
 
 def connect(path):
+    try:
+        from google_auth_oauthlib.flow import InstalledAppFlow
+    except ImportError as exc:
+        raise RuntimeError(DRIVE_ERROR) from exc
     flow = InstalledAppFlow.from_client_secrets_file(path, [
         "https://www.googleapis.com/auth/drive.readonly",
         "https://www.googleapis.com/auth/drive.file"])
@@ -307,6 +315,14 @@ def due(cfg, now):
             and cfg.get("last") != str(now.date()))
 
 
+def upload_media(path):
+    try:
+        from googleapiclient.http import MediaFileUpload
+    except ImportError as exc:
+        raise RuntimeError(DRIVE_ERROR) from exc
+    return MediaFileUpload(str(path),resumable=True)
+
+
 def upload(cfg):
     root = Path(cfg["folder"])
     if not root.is_dir():
@@ -324,7 +340,7 @@ def upload(cfg):
         if cfg["sent"].get(key) == digest:
             continue
         api.create(body={"name":name,"parents":[cfg["target"]]},
-                   media_body=MediaFileUpload(str(p),resumable=True)).execute()
+                   media_body=upload_media(p)).execute()
         cfg["sent"][key] = digest
         count += 1
     return f"已上傳 {count} 個檔案"
@@ -336,7 +352,7 @@ class Desk:
         self.busy = False
         self.cfg = json.loads(state.read_text("utf8")) if state.exists() else {"docs":{}}
         self.docs = self.cfg["docs"]
-        root.title("1.6T Project  ·  個人知識庫 v5.3")
+        root.title("1.6T Project  ·  個人知識庫 v5.3.1")
         root.geometry("940x690")
         root.minsize(800,600)
         style = ttk.Style()
@@ -345,7 +361,7 @@ class Desk:
         style.configure("TButton",padding=9,background="#deebef")
         style.configure("TNotebook.Tab",padding=(22,11))
         style.map("TNotebook.Tab",background=[("selected","#08796f")],foreground=[("selected","white")])
-        tk.Label(root,text="   1.6T Project    /    個人知識庫 v5.3",anchor="w",bg="#142f46",fg="white",
+        tk.Label(root,text="   1.6T Project    /    個人知識庫 v5.3.1",anchor="w",bg="#142f46",fg="white",
                  font=("sans-serif",18,"bold"),pady=18).pack(fill="x")
         self.status = tk.StringVar(value="就緒")
         ttk.Label(root,textvariable=self.status,padding=10).pack(side="bottom",fill="x")

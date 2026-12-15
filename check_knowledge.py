@@ -8,14 +8,14 @@ with TemporaryDirectory() as temp:
     import knowledge as k
     root = k.tk.Tk()
     desk = k.Desk(root)
-    assert "1.6T Project" in root.title() and "v1.2" in root.title()
+    assert "1.6T Project" in root.title() and "v2.0" in root.title()
     book = next(w for w in root.winfo_children() if isinstance(w,k.ttk.Notebook))
     book.select(1)
     root.update()
     page = root.nametowidget(book.select())
     buttons = [b.cget("text") for row in page.winfo_children() for b in row.winfo_children()
                if isinstance(b,k.ttk.Button) and b.winfo_ismapped()]
-    assert buttons == ["選擇路徑","匯入連結","移除所選來源"], buttons
+    assert buttons == ["選擇路徑 1","選擇路徑 2","匯入連結","移除所選來源"], buttons
     def finish():
         def poll():
             if desk.busy:
@@ -29,15 +29,13 @@ with TemporaryDirectory() as temp:
     with TemporaryDirectory() as source:
         item = Path(source)/"meeting.txt"
         item.write_text("會議時間星期五",encoding="utf8")
-        with kpatch("knowledge.filedialog.askdirectory",return_value=source):
-            desk.folder()
-            finish()
-        assert desk.source_path.get() == source
-        assert k.json.loads(k.state.read_text("utf8"))["source_path"] == source
-        with kpatch("knowledge.filedialog.askdirectory",return_value="") as picker:
-            desk.folder()
-            assert picker.call_args.kwargs["initialdir"] == Path(source)
-            assert desk.source_path.get() == source
+        assert len(desk.paths)==2 and desk.paths[1].get()=="D:\\"
+        with kpatch("knowledge.filedialog.askdirectory",return_value=source), kpatch("knowledge.os.walk") as walk:
+            desk.folder(0)
+            desk.folder(1)
+            walk.assert_not_called()
+        assert not desk.docs
+        item.write_text("會議時間改到星期五",encoding="utf8")
         desk.q.insert(0,"會議時間")
         desk.query()
         finish()
@@ -58,4 +56,20 @@ with TemporaryDirectory() as temp:
         k.upload(cfg)
         assert k.drive.return_value.create.call_count == 2
     root.destroy()
+    import mobile, threading, requests
+    with mobile.ThreadingHTTPServer(("127.0.0.1",0),mobile.Handler) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        url = "http://127.0.0.1:"+str(server.server_port)
+        assert requests.post(url+"/ask").status_code==403
+        headers={"X-Code":mobile.code}
+        with TemporaryDirectory() as source:
+            k.save(k.state,{"roots":[source,source],"docs":{}})
+            (Path(source)/"test.txt").write_text("預算五萬",encoding="utf8")
+            data={"q":"預算"}
+            data["body"]=requests.post(url+"/ask",headers=headers,json=data).text
+            assert data["body"].startswith("結論") and "五萬" in data["body"]
+            for ext in ("docx","pptx"):
+                r=requests.post(url+"/"+ext,headers=headers,json=data)
+                assert "五萬" in k.extract("report."+ext,r.content)
+        server.shutdown()
     print("OK")

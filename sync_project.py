@@ -5,7 +5,7 @@ import sys
 import tempfile
 import os
 
-FILES = ("knowledge.py", "knowledge.txt", "requirements.txt", "Start.bat",
+FILES = ("mobile.py", "Mobile.bat", "knowledge.py", "knowledge.txt", "requirements.txt", "Start.bat",
          "KNOWLEDGE.md", "check_knowledge.py", "Start.command")
 
 

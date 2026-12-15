@@ -1,11 +1,13 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0" || goto fail
 if exist ".venv\Scripts\python.exe" goto install
 py -3.12 -m venv .venv || python -m venv .venv || goto fail
 :install
-if exist ".venv\ready50" goto run
+echo Project 5.1
+.venv\Scripts\python.exe --version
+if exist ".venv\ready51" goto run
 .venv\Scripts\python.exe -m pip install -r knowledge.txt || goto fail
-echo installed>.venv\ready50
+echo installed>.venv\ready51
 :run
 .venv\Scripts\python.exe gpt_action.py || goto fail
 exit /b 0

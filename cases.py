@@ -33,8 +33,15 @@ def keywords(q):
 
 @lru_cache(maxsize=1)
 def engine():
-    from rapidocr_onnxruntime import RapidOCR
-    return RapidOCR(intra_op_num_threads=2,inter_op_num_threads=1)
+    try:
+        from rapidocr import RapidOCR
+    except ImportError:
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+        except ImportError as e:
+            raise RuntimeError("截圖辨識尚未安裝，請在專案資料夾執行 InstallOCR.bat") from e
+        return RapidOCR(intra_op_num_threads=2,inter_op_num_threads=1)
+    return RapidOCR()
 
 
 ocr_lock = Lock()
@@ -48,7 +55,11 @@ def recognize(data):
         raise ValueError("請縮小圖片至 1600 萬像素內")
     image.thumbnail((2000,3000))
     with ocr_lock:
-        rows,_ = engine()(image.convert("RGB"))
+        result = engine()(image.convert("RGB"))
+        if hasattr(result, "txts"):
+            rows = [(None,t) for t in (result.txts or [])]
+        else:
+            rows,_ = result
     text = " ".join(row[1] for row in rows or [])
     if not text.strip():
         raise ValueError("無法辨識，請裁切文字區域再試")

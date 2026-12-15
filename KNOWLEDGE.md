@@ -45,3 +45,7 @@ python knowledge.py
 3. 勾選搜尋 Outlook 後提問，Microsoft 會在電腦瀏覽器處理登入及 MFA。登入失敗請在官方頁面重新輸入或重新送出查詢。程式只在執行期間記住授權。瀏覽器工作階段另由 Microsoft 管理。
 4. 手機另需在電腦勾選允許手機搜尋郵件並儲存。手機服務有獨立登入工作階段，首次請在電腦旁操作。取消允許並儲存、關閉 Mobile.bat 兩個視窗即可停止手機存取。
 5. 只有勾選才會送最多四個查詢詞給 Microsoft。最多比對 25 封郵件的主旨、內文，附日期與原信網址，不下載附件。郵件結果不寫入知識庫；匯出報告可能包含郵件。未獲授權時本機搜尋仍可用。
+
+## v5.1 安裝修正
+
+ChatGPT.bat 僅安裝核心套件。Start.bat、Mobile.bat 另嘗試安裝 OCR，失敗時仍可查詢文字。可用 InstallOCR.bat 重試。手動安裝 OCR 請在虛擬環境執行 python -m pip install -r ocr.txt。

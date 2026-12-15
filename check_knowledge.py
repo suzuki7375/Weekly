@@ -8,7 +8,7 @@ with TemporaryDirectory() as temp:
     import knowledge as k
     root = k.tk.Tk()
     desk = k.Desk(root)
-    assert "1.6T Project" in root.title() and "v5.0" in root.title()
+    assert "1.6T Project" in root.title() and "v5.1" in root.title()
     book = next(w for w in root.winfo_children() if isinstance(w,k.ttk.Notebook))
     book.select(1)
     root.update()

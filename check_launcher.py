@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory() as folder:
     root = app.k.tk.Tk()
     desk,servers,close = app.launch(root,0)
     root.update()
-    assert root.winfo_ismapped() and "5.4" in root.title()
+    assert root.winfo_ismapped() and "5.5" in root.title()
     addr = servers[0].server_address
     url = "http://%s:%s/ping" % addr
     assert requests.post(url,json={},timeout=3).status_code==403

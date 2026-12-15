@@ -1,5 +1,7 @@
-1.6T Project v5.4
-先關閉舊的桌面與手機服務，保留 v5.2 的 .venv。
+1.6T Project v5.5 Windows x64 離線包
+先關閉舊版。完整解壓至可寫入的短路徑，保留 wheels 和 offline.lock。
+請使用已安裝的標準 Windows Python 3.13 x64（含 Tk 和 venv）。
+首次啟動在本資料夾建立 .project-55 並離線安裝 Python 套件，請等待視窗開啟。
 解壓後只雙擊 ChatGPT.bat。它會啟動桌面 UI、排程和手機服務。
 若已儲存 Actions 的常駐設定，也會嘗試啟動已授權的 8766 服務。
 縮小視窗即可繼續使用。關閉視窗會停止本次啟動的服務。
@@ -11,4 +13,4 @@
 若公司不允許 Dev Tunnels，請勿開啟轉送。
 
 手機 ChatGPT App 另需已核准的 HTTPS 代理與自訂 GPT，詳見 CHATGPT.md。
-此版本不會自動安裝軟體、修改 Windows 自動啟動設定或公開連接埠。
+此版本不會執行系統安裝程式、修改 Windows 自動啟動設定或公開連接埠。

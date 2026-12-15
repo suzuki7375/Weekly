@@ -14,10 +14,11 @@ header{font-weight:bold;letter-spacing:2px;color:#06796d}
 input,textarea,button{font:inherit;padding:12px;border:1px solid #cedae4;border-radius:10px}
 input[type=password],textarea{box-sizing:border-box;width:100%;margin:8px 0}
 button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:16px;padding:18px;font:inherit}
-</style><header>1.6T PROJECT　/　5.4</header><h1>知識問答</h1>
+</style><header>1.6T PROJECT　/　5.4.1</header><h1>知識問答</h1>
 <form id="ask"><input type=password id="key" placeholder="電腦顯示的連線碼" required>
 <p><button type="button" onclick="testPhone()">測試連線</button>
-<button type="button" onclick="latestMail()">今天最新郵件主旨</button></p>
+<button type="button" id="latest">今天最新郵件主旨</button></p>
+<pre id="feedback" role="status" aria-live="polite" hidden></pre>
 <textarea id="question" rows=3 maxlength=2500 placeholder="想查什麼？" required></textarea>
 <label>辨識截圖（先輸入連線碼）<input type=file accept="image/png,image/jpeg,image/webp" id="pic" style="width:92%"></label>
 <p><label><input type=checkbox id="mail"> 查傳統 Outlook（需在電腦開啟）</label></p>
@@ -30,23 +31,45 @@ button{background:#076d66;color:white;cursor:pointer}pre{white-space:pre-wrap;ov
 <script>
 const el=id=>document.getElementById(id)
 let report
-async function send(path,data){
- const r=await fetch('/'+path,{method:'POST',headers:{'X-Code':el('key').value.trim(),'Content-Type':'application/json'},body:JSON.stringify(data)})
+async function send(path,data,signal){
+ const r=await fetch('/'+path,{signal,method:'POST',headers:{'X-Code':el('key').value.trim(),'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(r.redirected || r.headers.get('content-type')?.includes('text/html') && r.ok)throw Error('請重新登入 GitHub 並重整頁面')
  if(!r.ok)throw Error(r.status===403?'請確認連線碼':'處理失敗，請確認電腦連線')
  return r
 }
-async function testPhone(){
+async function quick(mail){
+ const msg=el('feedback')
+ msg.hidden=false
  el('files').hidden=true
- try{el('result').textContent=await (await send('ping',{})).text()}
- catch(err){el('result').textContent=err.message}
+ el('result').textContent=''
+ if(!el('key').value.trim()){
+   msg.textContent='請先輸入電腦顯示的連線碼。'
+   return
+ }
+ const buttons=document.querySelectorAll('#ask button')
+ buttons.forEach(btn=>btn.disabled=true)
+ msg.textContent=mail?'正在讀取 Outlook 主旨，請稍候…':'正在測試連線…'
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),20000)
+ try{
+   const q='今天最新郵件主旨'
+   const response=await send(mail?'ask':'ping',mail?{q,mail:true,ai:false}:{},controller.signal)
+   const body=await response.text()
+   msg.textContent=body
+   if(mail && body.startsWith('結論｜')){
+     report={q,body}
+     el('copied').textContent=''
+     el('files').hidden=false
+   }
+ }catch(err){
+   msg.textContent=err.name==='AbortError'?'等待逾時，請檢查電腦 Outlook 是否有存取提示，再重試。':err.message
+ }finally{
+   clearTimeout(timer)
+   buttons.forEach(btn=>btn.disabled=false)
+ }
 }
-function latestMail(){
- el('mail').checked=true
- el('ai').checked=false
- el('question').value='今天最新郵件主旨'
- el('ask').requestSubmit()
-}
+function testPhone(){return quick(false)}
+el('latest').addEventListener('click',()=>quick(true))
 async function copyResult(short){
  const text=short ? report.body.split('\n')[0].replace(/^結論｜/,'') : report.body
  try{
@@ -55,6 +78,7 @@ async function copyResult(short){
  }catch{el('copied').textContent='瀏覽器限制複製，請長按文字選取。'}
 }
 el('pic').onchange=async e=>{
+ el('feedback').hidden=true
  const f=e.target.files[0]
  if(!f)return
  if(f.size>8388608)return alert('圖片上限 8 MB')
@@ -71,6 +95,7 @@ el('pic').onchange=async e=>{
 }
 el('ask').onsubmit=async e=>{
  e.preventDefault()
+ el('feedback').hidden=true
  el('copied').textContent=''
  const b=e.submitter
  if(b)b.disabled=true

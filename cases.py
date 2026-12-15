@@ -2,7 +2,9 @@
 import re
 from functools import lru_cache
 from io import BytesIO
-from threading import Lock
+from threading import Lock, Event
+
+auth_pending = Event()
 from uuid import UUID
 from pathlib import Path
 
@@ -100,7 +102,17 @@ def authorize(config):
     accounts = app.get_accounts(username=email)
     auth = app.acquire_token_silent(scopes,account=accounts[0]) if accounts else None
     if not auth or not auth.get("access_token"):
-        auth = app.acquire_token_interactive(scopes,login_hint=email,timeout=180)
+        auth_pending.set()
+        try:
+            import sys
+            if sys.platform=="win32":
+                import ctypes
+                ctypes.windll.user32.MessageBoxTimeoutW(None,
+                    "Outlook 需要登入。請只在 Microsoft 官方視窗輸入密碼或驗證碼。",
+                    "1.6T Project",0x40040,0,4000)
+            auth = app.acquire_token_interactive(scopes,login_hint=email,timeout=180)
+        finally:
+            auth_pending.clear()
         if not auth.get("access_token"):
             raise ValueError("登入未完成，請重新搜尋並在 Microsoft 視窗驗證，或請 IT 核准")
     if auth.get("id_token_claims",{}).get("preferred_username","").lower()!=email.lower():

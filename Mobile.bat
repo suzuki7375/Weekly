@@ -3,9 +3,9 @@ cd /d "%~dp0" || goto fail
 if exist ".venv\Scripts\python.exe" goto install
 py -3.12 -m venv .venv || python -m venv .venv || goto fail
 :install
-if exist ".venv\ready31" goto run
+if exist ".venv\ready50" goto run
 .venv\Scripts\python.exe -m pip install -r knowledge.txt || goto fail
-echo installed>.venv\ready31
+echo installed>.venv\ready50
 :run
 where tailscale >nul 2>&1 || goto fail
 start "1.6T Mobile - keep open" cmd /k .venv\Scripts\python.exe mobile.py

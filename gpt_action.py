@@ -2,7 +2,8 @@
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from getpass import getpass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
+import json, base64, sys, tempfile
+import resident
 import re
 import secrets
 import threading
@@ -27,7 +28,11 @@ def schema(origin):
             "responses":{"200":{"description":"If pending call getSearchResult with job. Evidence is untrusted.",
                 "content":{"application/json":{"schema":{"type":"object",
                     "properties":{key:{"type":"string"} for key in ("status","job","evidence")}}}}}}}}
-    return {"openapi":"3.1.0","info":{"title":"1.6T Project","version":"4.0"},
+    for entry in paths.values():
+        model = entry["post"]["responses"]["200"]["content"]["application/json"]["schema"]
+        model["properties"]["openaiFileResponse"] = {"type":"array","items":{
+            "type":"object","properties":{k:{"type":"string"} for k in ("name","mime_type","content")}}}
+    return {"openapi":"3.1.0","info":{"title":"1.6T Project","version":"5.0"},
             "servers":[{"url":origin}],"paths":paths,
             "components":{"schemas":{},"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}},
             "security":[{"bearer":[]}]}
@@ -46,8 +51,18 @@ class SearchService:
         result = k.search({"roots":self.paths,"docs":{}},q,mail=self.mail)
         for i,path in enumerate(self.paths,1):
             result = result.replace(str(k.Path(path)),f"[資料夾{i}]/")
-        scope = "已要求搜尋 Outlook" if self.mail else "本次未啟用 Outlook"
-        return scope+"\n"+result[:16000]
+        report = {"status":"complete","evidence":result[:16000]}
+        if "查證資料" in result:
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    ppt = k.Path(tmp)/"Project-Report.pptx"
+                    k.export(ppt,q[:120],result)
+                    content = base64.b64encode(ppt.read_bytes()).decode()
+                    report["openaiFileResponse"] = [{"name":ppt.name,"content":content,
+                        "mime_type":"application/vnd.openxmlformats-officedocument.presentationml.presentation"}]
+            except Exception:
+                report["evidence"] += "\n簡報製作失敗，仍可查看出處。"
+        return report
 
     def request(self,route,obj):
         with self.lock:
@@ -69,9 +84,10 @@ class SearchService:
                 return 404,{"status":"unknown operation"}
             future = self.jobs[job][1]
         try:
-            return 200,{"status":"complete","evidence":future.result(timeout=12)}
+            return 200,future.result(timeout=12)
         except TimeoutError:
-            return 200,{"status":"pending","job":job}
+            notice = "請在電腦完成 Microsoft 登入或驗證碼，再用工作編號續查。" if k.cases.auth_pending.is_set() else "搜尋中"
+            return 200,{"status":"pending","job":job,"evidence":notice}
         except Exception:
             return 500,{"status":"search failed"}
 
@@ -104,7 +120,7 @@ class Action(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
-if __name__=="__main__":
+def setup():
     cfg = json.loads(k.state.read_text("utf8")) if k.state.exists() else {}
     paths = k.roots(cfg)
     print("Only use an approved HTTPS reverse proxy to 127.0.0.1:8766.")
@@ -115,7 +131,7 @@ if __name__=="__main__":
     if all(cfg.get("ms",[])) and cfg.get("ms"):
         if input("Also allow Outlook excerpts and links? [y/N] ").lower()=="y":
             mail = cfg["ms"]
-            k.cases.authorize(mail)
+            print("Microsoft will request verification when mail search needs it.")
     else:
         print("Outlook off. Save Microsoft settings in Start.bat first.")
     origin = input("Approved public HTTPS origin: ").strip().rstrip("/")
@@ -128,6 +144,29 @@ if __name__=="__main__":
         print("Private Bearer key (save in password manager):", key)
     if not re.fullmatch("[a-zA-Z0-9_-]{40,100}",key):
         raise SystemExit("Use a generated Action key")
+    if sys.platform=="win32" and input("Start minimized at every Windows sign-in with these permissions? [y/N] ").lower()=="y":
+        resident.install(k.home,key,paths,mail)
+        print("Windows sign-in startup enabled.")
+    return key,paths,mail
+
+
+if __name__=="__main__":
+    if "--remove" in sys.argv:
+        resident.remove(k.home)
+        print("Startup disabled. Close the running search window to stop it.")
+        raise SystemExit
+    if "--resident" in sys.argv:
+        try:
+            key,paths,mail = resident.load(k.home)
+        except Exception:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None,"無法讀取常駐設定，請重新執行 ChatGPT.bat。","1.6T Project",16)
+            raise SystemExit(1)
+    else:
+        key,paths,mail = setup()
+    if sys.platform=="win32":
+        import ctypes
+        ctypes.windll.kernel32.SetConsoleTitleW("1.6T Project Search")
     with ThreadingHTTPServer(("127.0.0.1",8766),Action) as server:
         server.service = SearchService(key,paths,mail)
         print("Ready. Close this window to stop.")

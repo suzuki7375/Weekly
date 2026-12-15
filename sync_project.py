@@ -5,7 +5,7 @@ import sys
 import tempfile
 import os
 
-FILES = ("gpt_action.py", "ChatGPT.bat", "CHATGPT.md", "cases.py", "mobile.py", "Mobile.bat", "knowledge.py", "knowledge.txt", "requirements.txt", "Start.bat",
+FILES = ("resident.py","DisableStartup.bat", "gpt_action.py", "ChatGPT.bat", "CHATGPT.md", "cases.py", "mobile.py", "Mobile.bat", "knowledge.py", "knowledge.txt", "requirements.txt", "Start.bat",
          "KNOWLEDGE.md", "check_knowledge.py", "Start.command")
 
 

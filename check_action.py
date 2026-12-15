@@ -27,15 +27,31 @@ with TemporaryDirectory() as tmp:
         assert post({"question":"MPD","path":"/"}).status_code==400
         assert post({"question":"MPD"},"/run").status_code==404
         assert post({"job":"unknown"},"/result").status_code==404
-        with patch("cases.messages",return_value=[("Outlook","MPD 切片")]):
-            report=post({"question":"MPD"}).json()["evidence"]
+        calls = []
+        original = a.k.cases.sections
+        def read(path,extract):
+            calls.append(path.parent.name)
+            return original(path,extract)
+        def mail(*args):
+            calls.append("mail")
+            return [("Outlook","MPD 切片")]
+        with patch("cases.messages",side_effect=mail),patch("cases.sections",side_effect=read):
+            response=post({"question":"MPD"}).json()
+            report=response["evidence"]
+            assert calls == ["Desktop","D","mail"]
+            assert report.index("meeting.txt") < report.index("MPD 切片")
+            ppt=a.base64.b64decode(response["openaiFileResponse"][0]["content"])
+            assert "MPD 切片" in a.k.extract("report.pptx",ppt)
             assert all(x in report for x in ("MPD Desktop","MPD D","MPD 切片")) and tmp not in report
         from concurrent.futures import Future
         f=Future()
         with patch.object(server.service.pool,"submit",return_value=f), patch.object(f,"result",side_effect=a.TimeoutError):
+            a.k.cases.auth_pending.set()
             pending=post({"question":"MPD"}).json()
+            a.k.cases.auth_pending.clear()
+            assert "Microsoft" in pending["evidence"]
             assert pending["status"]=="pending"
-        f.set_result("done")
+        f.set_result({"status":"complete","evidence":"done"})
         assert post({"job":pending["job"]},"/result").json()["evidence"]=="done"
         server.shutdown()
 print("OK")
